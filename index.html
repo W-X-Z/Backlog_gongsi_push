@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>관심종목 공시 · 푸시→랜딩 (v3, MTS 톤)</title>
+<style>
+  :root{
+    --ink:#17181b;
+    --ink2:#3d4248;
+    --sub:#8a9099;
+    --sub2:#b4bac1;
+    --line:#f0f1f3;
+    --line2:#e7e9ec;
+    --soft:#f6f7f9;
+    --nh:#019e63;          /* NH 그린 */
+    --nh-soft:#e9f8f1;
+    --up:#f5333f;          /* 상승=빨강 */
+    --up-soft:#fdeced;
+    --down:#2e7df6;        /* 하락=파랑 */
+    --down-soft:#eaf2ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
+    background:#11151c;color:var(--ink);
+    display:flex;flex-direction:column;align-items:center;gap:14px;min-height:100%;padding:22px 14px 48px;
+  }
+  .head{color:#dfe5ee;text-align:center;max-width:430px;}
+  .head h1{font-size:14px;margin:0 0 4px;font-weight:700;letter-spacing:-.3px;}
+  .head p{font-size:11px;margin:0;color:#8e98a6;line-height:1.5;}
+  .head .reset{margin-top:9px;border:1px solid #2b323c;background:#1a2029;color:#c6cdd6;
+    font-size:11px;font-weight:700;padding:7px 13px;border-radius:999px;cursor:pointer;font-family:inherit;}
+
+  .phone{width:375px;max-width:100%;border-radius:46px;position:relative;overflow:hidden;
+    box-shadow:0 22px 60px rgba(0,0,0,.5),0 0 0 12px #05070a,0 0 0 14px #2b323c;}
+  .view{position:relative;width:100%;height:780px;background:#f7f8fa;}
+
+  /* notch */
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:148px;height:30px;
+    background:#05070a;border-radius:0 0 18px 18px;z-index:50;}
+
+  /* ============ LOCK (iOS) ============ */
+  #lock{position:absolute;inset:0;z-index:30;color:#fff;overflow:hidden;
+    transition:opacity .4s, transform .4s;
+    background:
+      radial-gradient(120% 90% at 20% 10%, #4a78b8 0%, rgba(74,120,184,0) 55%),
+      radial-gradient(120% 100% at 85% 30%, #2f4c86 0%, rgba(47,76,134,0) 50%),
+      radial-gradient(140% 120% at 60% 95%, #1c5e6e 0%, rgba(28,94,110,0) 55%),
+      linear-gradient(160deg,#6fae9c 0%,#3f6fb0 45%,#27407a 100%);}
+  #lock.hide{opacity:0;transform:scale(1.05);pointer-events:none;}
+  .ios-status{display:flex;justify-content:space-between;align-items:center;padding:14px 26px 0;font-size:14px;font-weight:600;}
+  .ios-status .right{display:flex;gap:6px;align-items:center;font-size:13px;}
+  .lk-clock{text-align:center;margin-top:18px;text-shadow:0 2px 14px rgba(0,0,0,.18);}
+  .lk-clock .dd{font-size:16px;font-weight:600;letter-spacing:.2px;}
+  .lk-clock .tt{font-size:78px;font-weight:600;letter-spacing:-1px;line-height:1.05;margin-top:2px;}
+  .push-group{margin:34px 12px 0;display:flex;flex-direction:column;gap:9px;}
+  .push{border-radius:22px;padding:13px 14px;display:flex;gap:12px;cursor:pointer;
+    background:rgba(248,249,250,.8);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    color:#17181b;box-shadow:0 6px 18px rgba(0,0,0,.14);
+    animation:drop .5s cubic-bezier(.2,1.05,.3,1) both;transition:transform .12s;}
+  .push:nth-child(2){animation-delay:.06s;}
+  .push:nth-child(3){animation-delay:.12s;}
+  .push:nth-child(4){animation-delay:.18s;}
+  .push:active{transform:scale(.98);}
+  @keyframes drop{from{transform:translateY(-16px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  .push .ic{width:40px;height:40px;border-radius:11px;background:var(--nh);flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;}
+  .push .ic svg{width:24px;height:24px;}
+  .push .body{flex:1;min-width:0;}
+  .push .t1{display:flex;justify-content:space-between;align-items:baseline;}
+  .push .t1 .tit{font-size:13.5px;font-weight:700;letter-spacing:-.2px;}
+  .push .t1 .tm{font-size:12px;color:#6a7079;flex:0 0 auto;margin-left:8px;}
+  .push .t2{font-size:13.5px;color:#2c3036;line-height:1.4;margin-top:3px;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .lk-foot{position:absolute;left:0;right:0;bottom:0;text-align:center;padding-bottom:24px;}
+  .lk-foot .hint{font-size:12.5px;opacity:.78;margin-bottom:14px;}
+  .lk-bar{width:138px;height:5px;border-radius:5px;background:rgba(255,255,255,.85);margin:0 auto;}
+
+  /* ============ APP (MTS) ============ */
+  #app{position:absolute;inset:0;background:#f7f8fa;display:flex;flex-direction:column;
+    opacity:0;transform:translateY(14px);transition:opacity .4s .08s,transform .4s .08s;pointer-events:none;}
+  #app.show{opacity:1;transform:none;pointer-events:auto;}
+  .ap-status{display:flex;justify-content:space-between;align-items:center;padding:13px 24px 4px;font-size:13px;font-weight:600;color:#17181b;}
+  .ap-status .right{font-size:12px;}
+  .nav{display:flex;align-items:center;padding:8px 8px 10px;border-bottom:1px solid var(--line);background:#fff;}
+  .nav .back{width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;color:#17181b;}
+  .nav .ttl{position:absolute;left:0;right:0;text-align:center;font-size:16px;font-weight:700;pointer-events:none;}
+
+  .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  .scroll::-webkit-scrollbar{width:0;}
+  .pad{padding:14px 16px 0;}
+
+  /* price card (MTS) */
+  .pcard{display:flex;align-items:center;gap:12px;border:1px solid var(--line2);border-radius:18px;padding:14px 15px;background:#fff;
+    box-shadow:0 3px 12px rgba(23,24,27,.03);}
+  .pcard .lg{width:40px;height:40px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    color:#fff;font-weight:800;font-size:14px;}
+  .pcard .nmw{line-height:1.3;min-width:0;}
+  .pcard .nm{font-size:16px;font-weight:800;letter-spacing:-.3px;}
+  .pcard .cd{font-size:12px;color:var(--sub);}
+  .pcard .pr{margin-left:auto;text-align:right;line-height:1.25;}
+  .pcard .now{font-size:21px;font-weight:800;letter-spacing:-.4px;transition:color .2s;}
+  .pcard .chg{font-size:13.5px;font-weight:700;margin-top:2px;}
+  .pcard .star{margin-left:12px;font-size:22px;flex:0 0 auto;cursor:pointer;color:var(--nh);line-height:1;}
+
+  .liverow{display:none;}
+  .liverow .dot{width:6px;height:6px;border-radius:50%;background:var(--nh);animation:bk 1.1s infinite;}
+  @keyframes bk{0%,100%{opacity:1}50%{opacity:.25}}
+
+  /* AI analysis intro */
+  .insight-card{margin-top:16px;background:#fff;border:1px solid var(--line2);border-radius:22px;padding:18px 17px 16px;
+    box-shadow:0 8px 24px rgba(23,24,27,.05);}
+  .ai-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;
+    font-size:12px;color:var(--sub);font-weight:500;white-space:nowrap;}
+  .ai-intro .ai-copy{overflow:hidden;text-overflow:ellipsis;}
+  .ai-intro b{color:var(--ink2);font-weight:700;}
+  .ai-intro .date{font-size:11.5px;color:var(--sub2);font-weight:500;flex:0 0 auto;}
+
+  /* sentiment */
+  .stRow{display:flex;align-items:center;gap:7px;margin-bottom:10px;}
+  .stBadge{font-size:13px;font-weight:800;padding:6px 11px;border-radius:8px;display:inline-flex;align-items:center;gap:5px;
+    animation:pop .4s cubic-bezier(.2,1.4,.4,1);}
+  .stBadge.good{color:var(--up);background:var(--up-soft);}
+  .stBadge.bad{color:var(--down);background:var(--down-soft);}
+  @keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+  .stStrength{font-size:12px;color:var(--sub);font-weight:500;}
+  .stStrength b{color:var(--sub);font-weight:600;}
+
+  .dtype{display:none;}
+  .title{font-size:24px;font-weight:800;line-height:1.32;letter-spacing:-.5px;margin-bottom:16px;}
+
+  /* why summary (Agent N2 톤) */
+  .why{border:0;border-radius:16px;padding:16px 16px;background:#f7f8fa;}
+  .why .wh{font-size:15px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+  .why.good .wh{color:var(--up);}
+  .why.bad .wh{color:var(--down);}
+  .why ul{margin:0;padding:0;list-style:none;}
+  .why li{position:relative;padding-left:18px;font-size:15.5px;line-height:1.55;color:var(--ink2);margin-bottom:11px;}
+  .why li:last-child{margin-bottom:0;}
+  .why li::before{content:"";position:absolute;left:2px;top:9px;width:6px;height:6px;border-radius:50%;background:var(--sub2);}
+  .why.good li.key::before{background:var(--up);}
+  .why.bad li.key::before{background:var(--down);}
+  .why li.key{color:var(--ink);font-weight:700;}
+  .why li b{font-weight:800;}
+
+  /* metric box (MTS) */
+  .metric{display:flex;background:#fff;border:1px solid var(--line2);border-radius:18px;margin-top:12px;overflow:hidden;}
+  .metric .m{flex:1;padding:16px 10px;text-align:center;}
+  .metric .m + .m{border-left:1px solid var(--line2);}
+  .metric .ml{font-size:12.5px;color:var(--sub);margin-bottom:7px;}
+  .metric .mv{font-size:19px;font-weight:800;letter-spacing:-.3px;}
+
+  .detailsBox{margin-top:12px;background:#fff;border:1px solid var(--line2);border-radius:18px;overflow:hidden;}
+  .detailsBox summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:15px 16px;
+    font-size:14px;font-weight:800;cursor:pointer;}
+  .detailsBox summary::-webkit-details-marker{display:none;}
+  .detailsBox summary::after{content:"⌄";font-size:16px;color:var(--sub);transition:.2s;}
+  .detailsBox[open] summary::after{transform:rotate(180deg);}
+  .detailsInner{padding:0 16px 16px;}
+  .rows{margin-top:0;}
+  .rows .r{display:flex;justify-content:space-between;gap:14px;padding:13px 2px;border-bottom:1px solid var(--line);}
+  .rows .rl{font-size:13px;color:var(--sub);flex:0 0 auto;}
+  .rows .rv{font-size:13px;font-weight:700;text-align:right;color:var(--ink2);}
+
+  .origin{display:flex;align-items:center;justify-content:center;gap:6px;margin:14px 0 4px;
+    font-size:13px;color:var(--sub);font-weight:600;cursor:pointer;}
+  .srcline{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-bottom:4px;}
+  .srcline a{font-size:11px;color:var(--sub);background:var(--soft);border:1px solid var(--line2);
+    padding:5px 10px;border-radius:8px;text-decoration:none;}
+
+  .gap{height:10px;background:transparent;margin:14px -16px 0;}
+
+  .feedBlock{background:#fff;border:1px solid var(--line2);border-radius:20px;padding:16px 15px 2px;margin-top:0;}
+  .feedHead{font-size:15px;font-weight:800;margin:0 0 3px;}
+  .feedSub{font-size:12px;color:var(--sub);margin:0 0 10px;}
+  .fitem{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s;}
+  .fitem:active{background:#fafbfc;}
+  .fitem .fl{width:36px;height:36px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;}
+  .fitem .fb{flex:1;min-width:0;}
+  .fitem .fn{font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:6px;}
+  .fitem .ftag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;}
+  .fitem .ftag.good{color:var(--up);background:var(--up-soft);}
+  .fitem .ftag.bad{color:var(--down);background:var(--down-soft);}
+  .fitem .fd{font-size:12px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .fitem .far{color:var(--sub2);font-size:20px;}
+
+  /* CTA */
+  .cta-area{padding:11px 18px 18px;border-top:1px solid var(--line);background:#fff;}
+  .cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:var(--nh);color:#fff;border:0;
+    border-radius:14px;padding:16px;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;letter-spacing:-.2px;transition:.12s;}
+  .cta:active{transform:scale(.985);background:#018a56;}
+  .cta .ar{transition:.2s;}
+  .cta:active .ar{transform:translateX(3px);}
+  .cta-sub{text-align:center;font-size:10.5px;color:var(--sub2);margin-top:8px;line-height:1.4;}
+
+  .toast{position:absolute;left:50%;bottom:100px;transform:translateX(-50%) translateY(14px);background:#17181b;color:#fff;
+    font-size:12.5px;padding:11px 17px;border-radius:12px;opacity:0;transition:.28s;pointer-events:none;z-index:40;white-space:nowrap;max-width:90%;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+  <div class="head">
+    <h1>관심종목 주요 공시 · 푸시 → 랜딩 (v3 · MTS 톤)</h1>
+    <p>잠금화면의 공시 알림 4건 중 하나를 탭 → 특화 랜딩 · 2026.06.12 실제 공시·주가 기반</p>
+    <button class="reset" onclick="goLock()">↺ 푸시 화면부터 다시보기</button>
+  </div>
+
+  <div class="phone">
+    <div class="view">
+      <div class="notch"></div>
+
+      <!-- ===== LOCK / PUSH ===== -->
+      <div id="lock">
+        <div class="ios-status"><span>9:41</span><span class="right">●●●●● 📶 🔋</span></div>
+        <div class="lk-clock">
+          <div class="dd">6월 15일 월요일</div>
+          <div class="tt">9:41</div>
+        </div>
+
+        <div class="push-group" id="pushGroup"></div>
+
+        <div class="lk-foot">
+          <div class="hint">관심종목 공시 알림을 탭해보세요</div>
+          <div class="lk-bar"></div>
+        </div>
+      </div>
+
+      <!-- ===== APP / LANDING ===== -->
+      <div id="app">
+        <div class="ap-status"><span>9:41</span><span class="right">📶 🔋</span></div>
+        <div class="nav">
+          <span class="back" onclick="goLock()">‹</span>
+          <span class="ttl">주요공시</span>
+        </div>
+
+        <div class="scroll" id="scroll">
+          <div class="pad">
+
+            <!-- price card -->
+            <div class="pcard">
+              <div class="lg" id="pc-lg">한</div>
+              <div class="nmw">
+                <div class="nm" id="pc-nm">한미반도체</div>
+                <div class="cd" id="pc-cd">042700 · KOSPI</div>
+              </div>
+              <div class="pr">
+                <div class="now" id="pc-now">98,700</div>
+                <div class="chg" id="pc-chg">▲ 4,200 (4.45%)</div>
+              </div>
+              <div class="star" id="pc-star">★</div>
+            </div>
+            <div class="liverow"><span class="dot"></span> 실시간 · 전일대비</div>
+
+            <section class="insight-card">
+              <!-- sentiment -->
+              <div class="stRow">
+                <span class="stBadge good" id="badge">호재</span>
+              </div>
+              <div class="dtype" id="dtype">타법인주식 및 출자증권 취득결정</div>
+              <div class="title" id="title">스페이스X 지분 500억원 투자 결정</div>
+
+              <!-- why -->
+              <div class="why good" id="why">
+                <div class="wh" id="whHead">왜 호재인가요?</div>
+                <ul id="whList"></ul>
+              </div>
+            </section>
+
+            <!-- metric -->
+            <div class="metric" id="metric"></div>
+
+            <details class="detailsBox">
+              <summary>공시 상세 보기</summary>
+              <div class="detailsInner">
+                <!-- rows -->
+                <div class="rows" id="rows"></div>
+
+                <!-- origin -->
+                <div class="srcline" id="srcline"></div>
+                <div class="origin">DART 원본 공시 보러가기 ↗</div>
+              </div>
+            </details>
+
+            <div class="gap"></div>
+
+            <!-- feed -->
+            <section class="feedBlock">
+              <div class="feedHead">오늘의 다른 관심종목 공시</div>
+              <div class="feedSub">2026.06.15 · 미보유 관심종목 주요 공시</div>
+              <div id="feed"></div>
+            </section>
+
+            <div style="height:16px"></div>
+          </div>
+        </div>
+
+        <!-- CTA -->
+        <div class="cta-area">
+          <button class="cta" onclick="cta()"><span id="ctaTxt">현재가 이동</span><span class="ar">→</span></button>
+        </div>
+
+        <div class="toast" id="toast"></div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+const DATA={
+  hanmi:{code:"042700",market:"KOSPI",nm:"한미반도체",lg:"한",color:"#019e63",
+    sentiment:"good",
+    push:"관심종목 한미반도체, 스페이스X에 500억 투자… 주가 +24% 왜?",time:"지금",
+    dtype:"타법인주식 및 출자증권 취득결정",title:"스페이스X에 500억원 투자, 공시날 +24% 급등",
+    why:[
+      {key:false,t:"스페이스X는 곧 <b>상장(IPO)을 앞둔 우주·AI 대표주</b>. 그 지분을 미리 확보한 투자예요."},
+      {key:true,t:"투자금 500억은 <b>자기자본의 7%</b> 수준. 머스크의 반도체 공장 '테라팹'과 엮일 기대에 <b>주가가 +24%</b> 뛰었어요."},
+      {key:false,t:"다만 본업(반도체 장비)과 별개의 투자라, 실적이 아닌 기대감에 오른 만큼 변동성은 커요."}
+    ],
+    metric:[["취득금액","500억 원"],["자기자본 대비","7.24%"]],
+    rows:[["취득대상","스페이스X (미국)"],["취득주식","21만 5,600주 (지분 0.002%)"],["취득목적","AI·위성통신·우주항공 성장 투자"],["취득예정일","2026.06.16"],["공시일시","2026.06.12"]],
+    src:["yna.co.kr","biztribune.co.kr","dart.fss.or.kr"],
+    price:361000,chgVal:70000,chgPct:24.05,dir:"up"},
+
+  inno:{code:"302430",market:"KOSDAQ",nm:"이노메트리",lg:"이",color:"#7b42d9",
+    sentiment:"good",
+    push:"관심종목 이노메트리, 유럽에 57억 수주… 호재일까?",time:"12분 전",
+    dtype:"단일판매ㆍ공급계약 체결",title:"유럽에 57억원 2차전지 검사장비 공급계약",
+    why:[
+      {key:false,t:"전기차 배터리를 <b>X-ray로 검사하는 장비</b> 회사. 올해 미국에도 연속 수주했어요."},
+      {key:true,t:"이번 <b>유럽 57억 = 최근 매출의 15%</b>, 미래 매출이 미리 잡혔어요."},
+      {key:false,t:"수주는 '미래 매출 약속'. 단발인지, 계속 이어질지가 관건이에요."}
+    ],
+    metric:[["계약금액","57.3억 원"],["최근매출 대비","14.86%"]],
+    rows:[["계약내용","전기차용 2차전지 검사장비"],["계약상대","비공개 (2차전지 제조사)"],["공급지역","유럽"],["계약기간","2026.06.11 ~ 12.31"],["공시일시","2026.06.12"]],
+    src:["wowtv.co.kr","digitaltoday.co.kr","dart.fss.or.kr"],
+    price:7680,chgVal:90,chgPct:1.19,dir:"up"},
+
+  syts:{code:"002170",market:"KOSPI",nm:"에스와이티에스",lg:"SY",color:"#f5333f",
+    sentiment:"good",
+    push:"관심종목 에스와이티에스, 50억 자사주 매입 결정",time:"1시간 전",
+    dtype:"자기주식취득 신탁계약 체결결정",title:"50억원 자사주 매입 신탁계약 체결",
+    why:[
+      {key:false,t:"이미 <b>자사주 12%</b>를 보유한 주주환원에 적극적인 기업이에요."},
+      {key:true,t:"여기에 <b>50억 자사주 매입 추가</b> → '주가가 싸다'는 신호예요."},
+      {key:false,t:"유통 주식이 줄어 가치는 오르지만, 신탁이라 효과는 천천히 나와요."}
+    ],
+    metric:[["신탁계약금액","50억 원"],["취득예정","10만 1,010주"]],
+    rows:[["계약기관","미래에셋증권"],["취득방법","신탁계약 (장내매수)"],["계약기간","2026.06.15 ~ 2027.03.14"],["기준가","49,500원 (6.11 종가)"],["공시일시","2026.06.12"]],
+    src:["digitaltoday.co.kr","datatooza.com","dart.fss.or.kr"],
+    price:49500,chgVal:1150,chgPct:2.38,dir:"up"},
+
+  omni:{code:"057540",market:"KOSDAQ",nm:"옴니시스템",lg:"옴",color:"#2e7df6",
+    sentiment:"good",
+    push:"관심종목 옴니시스템, 20억 자사주 취득 공시",time:"1시간 전",
+    dtype:"자기주식 취득결정",title:"20억원 자사주, 장내에서 직접 매입",
+    why:[
+      {key:false,t:"스마트 전력계량기(AMI)를 만드는 <b>시총 약 600억 소형주</b>예요."},
+      {key:true,t:"<b>20억 자사주를 장내 직접 매입</b> → 수급에 바로 도움돼요."},
+      {key:false,t:"소형주라 민감하게 반응하지만, 금액은 크지 않아요."}
+    ],
+    metric:[["취득금액","20억 원"],["취득기간","6.15 ~ 9.14"]],
+    rows:[["취득방법","장내매수"],["취득목적","주주가치 제고·주가안정"],["취득기간","2026.06.15 ~ 09.14"],["공시일시","2026.06.12"]],
+    src:["finance.naver.com","dart.fss.or.kr"],
+    price:721,chgVal:12,chgPct:1.69,dir:"up"}
+};
+const ORDER=["hanmi","inno","syts","omni"];
+let cur="hanmi",tick=null;
+const fmt=n=>n.toLocaleString("ko-KR");
+
+function renderPushes(){
+  const nIcon='<svg viewBox="0 0 24 24" fill="none"><path d="M6 4h3.2l5.6 8.4V4H18v16h-3.2L9.2 11.6V20H6V4z" fill="#fff"/></svg>';
+  document.getElementById("pushGroup").innerHTML=ORDER.map(k=>{
+    const d=DATA[k];
+    return `<div class="push" onclick="openApp('${k}')">
+      <div class="ic">${nIcon}</div>
+      <div class="body">
+        <div class="t1"><span class="tit">(광고) [NH투자] 관심종목 공시</span><span class="tm">${d.time}</span></div>
+        <div class="t2">${d.push}</div>
+      </div></div>`;
+  }).join("");
+}
+function openApp(k){cur=k||cur;document.getElementById("lock").classList.add("hide");document.getElementById("app").classList.add("show");render();}
+function goLock(){document.getElementById("app").classList.remove("show");document.getElementById("lock").classList.remove("hide");if(tick)clearInterval(tick);}
+
+function render(){
+  const d=DATA[cur],good=d.sentiment==="good";
+  document.getElementById("pc-lg").textContent=d.lg;
+  document.getElementById("pc-lg").style.background=d.color;
+  document.getElementById("pc-nm").textContent=d.nm;
+  document.getElementById("pc-cd").textContent=d.code+" · "+d.market;
+  const b=document.getElementById("badge");
+  b.className="stBadge "+(good?"good":"bad");
+  b.textContent=good?"호재":"악재";
+  b.style.animation="none";void b.offsetWidth;b.style.animation="";
+  document.getElementById("dtype").textContent=d.dtype;
+  document.getElementById("title").textContent=d.title;
+
+  const why=document.getElementById("why");
+  why.className="why "+(good?"good":"bad");
+  document.getElementById("whHead").textContent="이 공시, 왜 중요할까요?";
+  document.getElementById("whList").innerHTML=d.why.map(w=>`<li class="${w.key?'key':''}">${w.t}</li>`).join("");
+
+  document.getElementById("metric").innerHTML=d.metric.map(m=>`<div class="m"><div class="ml">${m[0]}</div><div class="mv">${m[1]}</div></div>`).join("");
+  document.getElementById("rows").innerHTML=d.rows.map(r=>`<div class="r"><span class="rl">${r[0]}</span><span class="rv">${r[1]}</span></div>`).join("");
+  document.getElementById("srcline").innerHTML=d.src.map(s=>`<a href="#" onclick="return false">🔗 ${s}</a>`).join("");
+
+  document.getElementById("feed").innerHTML=ORDER.filter(k=>k!==cur).map(k=>{
+    const o=DATA[k],g=o.sentiment==="good";
+    return `<div class="fitem" onclick="switchStock('${k}')">
+      <div class="fl" style="background:${o.color}">${o.lg}</div>
+      <div class="fb"><div class="fn">${o.nm} <span class="ftag ${g?'good':'bad'}">${g?'호재':'악재'}</span></div>
+      <div class="fd">${o.title}</div></div><span class="far">›</span></div>`;
+  }).join("");
+
+  startPrice(d);
+}
+function switchStock(k){cur=k;render();document.getElementById("scroll").scrollTo({top:0,behavior:"smooth"});}
+
+function startPrice(d){
+  if(tick)clearInterval(tick);
+  const up=d.dir==="up",arr=up?"▲":"▼",col=up?"var(--up)":"var(--down)";
+  const now=document.getElementById("pc-now"),chg=document.getElementById("pc-chg");
+  now.style.color="var(--ink)";chg.style.color=col;
+  now.textContent=fmt(d.price);
+  chg.textContent=`${arr} ${fmt(d.chgVal)} (${d.chgPct.toFixed(2)}%)`;
+  const step=Math.max(5,Math.round(d.price*0.0005));
+  tick=setInterval(()=>{
+    const j=(Math.random()<.5?-1:1)*step;
+    now.textContent=fmt(d.price+j);
+    now.style.color=j>=0?"var(--up)":"var(--down)";
+    setTimeout(()=>{now.textContent=fmt(d.price);now.style.color="var(--ink)";},360);
+  },2400);
+}
+function cta(){const t=document.getElementById("toast");t.textContent="→ "+DATA[cur].nm+" 현재가 화면으로 이동";t.classList.add("show");clearTimeout(window._t);window._t=setTimeout(()=>t.classList.remove("show"),1800);}
+document.getElementById("pc-star").addEventListener("click",function(){const on=this.textContent==="★";this.textContent=on?"☆":"★";this.style.color=on?"#cfd6dd":"var(--nh)";});
+
+renderPushes();
+render();
+</script>
+</body>
+</html>
